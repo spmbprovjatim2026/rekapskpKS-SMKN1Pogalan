@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rekapitulasi SKP Harian</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#2563eb',
+                        secondary: '#4f46e5',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+        }
+        /* Loader */
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #2563eb;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Header / Navbar -->
+    <header class="bg-gradient-to-r from-primary to-secondary text-white shadow-lg sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <i class="ph-fill ph-chart-line-up text-3xl"></i>
+                <h1 class="text-xl font-bold tracking-wide">E-Rekap SKP Harian</h1>
+            </div>
+            <button onclick="fetchData()" class="flex items-center gap-2 bg-white/20 hover:bg-white/30 transition px-4 py-2 rounded-lg text-sm font-medium backdrop-blur-sm">
+                <i class="ph ph-arrows-clockwise text-lg"></i> Segarkan Data
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
+        
+        <!-- Loading State -->
+        <div id="loadingState" class="flex flex-col items-center justify-center py-20">
+            <div class="loader mb-4"></div>
+            <p class="text-slate-500 font-medium">Mengambil data dari server...</p>
+        </div>
+
+        <!-- Error State -->
+        <div id="errorState" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative mb-6" role="alert">
+            <strong class="font-bold">Terjadi Kesalahan!</strong>
+            <span class="block sm:inline" id="errorMessage">Gagal memuat data.</span>
+        </div>
+
+        <div id="appContent" class="hidden space-y-6">
+            
+            <!-- Filter & Controls Section -->
+            <div class="glass-card rounded-xl p-5 md:p-6 grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Filter Bulan -->
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Pilih Bulan</label>
+                    <div class="relative">
+                        <select id="filterBulan" onchange="handleFilterChange()" class="block w-full appearance-none bg-slate-50 border border-slate-200 text-slate-700 py-3 px-4 pr-8 rounded-lg leading-tight focus:outline-none focus:bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 transition">
+                            <option value="Semua">Semua Bulan</option>
+                        </select>
+                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-slate-500">
+                            <i class="ph ph-caret-down"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Filter Tanggal -->
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Pilih Tanggal</label>
+                    <div class="relative">
+                        <select id="filterTanggal" onchange="renderDashboardAndTable()" class="block w-full appearance-none bg-slate-50 border border-slate-200 text-slate-700 py-3 px-4 pr-8 rounded-lg leading-tight focus:outline-none focus:bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 transition">
+                            <option value="Semua">Semua Tanggal</option>
+                        </select>
+                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-slate-500">
+                            <i class="ph ph-caret-down"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Informasi Aturan -->
+                <div class="bg-blue-50 border border-blue-100 rounded-lg p-4 flex items-start gap-3">
+                    <i class="ph-fill ph-info text-blue-500 text-xl mt-0.5"></i>
+                    <div>
+                        <h3 class="text-sm font-semibold text-blue-800 mb-1">Ketentuan WPT</h3>
+                        <ul class="text-xs text-blue-700 list-disc list-inside space-y-1">
+                            <li><strong>Harian:</strong> 330 - 660 mnt. (Kurang bisa diakumulasi)</li>
+                            <li><strong>Bulanan:</strong> Min. 112,5 Jam (6.750 mnt) untuk kirim BKD.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dashboard Summary Section -->
+            <div id="summaryDashboard" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Total Kegiatan -->
+                <div class="glass-card rounded-xl p-6 flex items-center gap-4 border-l-4 border-blue-500">
+                    <div class="bg-blue-100 text-blue-600 p-4 rounded-full">
+                        <i class="ph-fill ph-list-checks text-2xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm font-medium text-slate-500">Total Aktivitas</p>
+                        <p id="totalAktivitas" class="text-2xl font-bold text-slate-800">0</p>
+                    </div>
+                </div>
+
+                <!-- Total WPT -->
+                <div class="glass-card rounded-xl p-6 flex items-center gap-4 border-l-4 border-indigo-500">
+                    <div class="bg-indigo-100 text-indigo-600 p-4 rounded-full">
+                        <i class="ph-fill ph-timer text-2xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm font-medium text-slate-500">Total Waktu (WPT)</p>
+                        <p class="text-2xl font-bold text-slate-800"><span id="totalWpt">0</span> <span class="text-sm font-normal text-slate-500">Menit</span></p>
+                    </div>
+                </div>
+
+                <!-- Status Keterangan -->
+                <div id="statusCard" class="glass-card rounded-xl p-6 flex items-center gap-4 border-l-4 border-slate-300">
+                    <div id="statusIconBg" class="bg-slate-100 text-slate-600 p-4 rounded-full transition-colors">
+                        <i id="statusIcon" class="ph-fill ph-info text-2xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm font-medium text-slate-500">Keterangan SKP</p>
+                        <p id="statusText" class="text-lg font-bold text-slate-800 leading-tight">Pilih Tanggal</p>
+                        <p id="statusSubtext" class="text-xs text-slate-500 mt-1">Untuk melihat kesesuaian syarat</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Data Table Section -->
+            <div class="glass-card rounded-xl overflow-hidden shadow-sm">
+                <div class="p-5 border-b border-slate-100 bg-white flex justify-between items-center">
+                    <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <i class="ph-fill ph-table text-primary"></i> Detail Rekapan
+                    </h2>
+                    <span id="recordCount" class="text-sm text-slate-500 bg-slate-100 px-3 py-1 rounded-full font-medium">Menampilkan 0 baris</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 text-slate-600 text-sm uppercase tracking-wider border-b border-slate-200">
+                                <th class="p-4 font-semibold whitespace-nowrap">Bulan</th>
+                                <th class="p-4 font-semibold whitespace-nowrap">Hari & Tanggal</th>
+                                <th class="p-4 font-semibold min-w-[250px]">Detail Aktivitas</th>
+                                <th class="p-4 font-semibold">Objek/Topik</th>
+                                <th class="p-4 font-semibold text-center whitespace-nowrap">Satuan</th>
+                                <th class="p-4 font-semibold text-center whitespace-nowrap">WPT <span class="text-xs normal-case font-normal text-slate-500">(Mnt)</span></th>
+                                <th class="p-4 font-semibold text-center whitespace-nowrap">Bukti</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody" class="divide-y divide-slate-100 text-sm text-slate-700">
+                            <!-- Data will be injected here -->
+                        </tbody>
+                    </table>
+                </div>
+                <!-- Empty State -->
+                <div id="emptyState" class="hidden flex-col items-center justify-center py-12 px-4 text-center">
+                    <div class="bg-slate-100 p-4 rounded-full mb-3">
+                        <i class="ph ph-folder-open text-4xl text-slate-400"></i>
+                    </div>
+                    <h3 class="text-lg font-medium text-slate-800">Tidak ada data</h3>
+                    <p class="text-slate-500 mt-1">Silakan sesuaikan filter Anda.</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-6 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 text-center text-slate-500 text-sm">
+            &copy; <script>document.write(new Date().getFullYear())</script> Sistem Rekapitulasi SKP Harian. 
+        </div>
+    </footer>
+
+    <script>
+        const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQpTRIJWaA3E1PBUIdBGdRBZkaStvWm8hE8uBvCtwS18TQvN03P5OZuW1h0MVcuzDsOUjW-8RqVDzAs/pub?gid=0&single=true&output=csv";
+        
+        let allData = [];
+        let colIndices = {};
+
+        // Custom CSV Parser to handle quotes and commas inside fields
+        function parseCSV(str) {
+            const arr = [];
+            let quote = false;
+            for (let row = 0, col = 0, c = 0; c < str.length; c++) {
+                let cc = str[c], nc = str[c+1];
+                arr[row] = arr[row] || [];
+                arr[row][col] = arr[row][col] || '';
+
+                if (cc == '"' && quote && nc == '"') { arr[row][col] += cc; ++c; continue; }
+                if (cc == '"') { quote = !quote; continue; }
+                if (cc == ',' && !quote) { ++col; continue; }
+                if (cc == '\r' && nc == '\n' && !quote) { ++row; col = 0; ++c; continue; }
+                if (cc == '\n' && !quote) { ++row; col = 0; continue; }
+                if (cc == '\r' && !quote) { ++row; col = 0; continue; }
+                arr[row][col] += cc;
+            }
+            return arr;
+        }
+
+        function extractNumber(str) {
+            if (!str) return 0;
+            const num = str.toString().replace(/[^0-9]/g, '');
+            return num ? parseInt(num, 10) : 0;
+        }
+
+        function isURL(str) {
+            return /^https?:\/\//i.test(str.trim());
+        }
+
+        async function fetchData() {
+            document.getElementById('loadingState').classList.remove('hidden');
+            document.getElementById('appContent').classList.add('hidden');
+            document.getElementById('errorState').classList.add('hidden');
+
+            try {
+                // Tambahkan parameter waktu agar bypass cache browser
+                const response = await fetch(`${CSV_URL}&t=${new Date().getTime()}`);
+                if (!response.ok) throw new Error("Gagal mengambil data dari Google Sheets.");
+                
+                const csvText = await response.text();
+                const rawArray = parseCSV(csvText);
+                
+                if (rawArray.length < 2) throw new Error("Data kosong atau format tidak sesuai.");
+
+                // Proses Header (mencari index kolom yang relevan)
+                const headers = rawArray[0].map(h => h.toLowerCase().trim());
+                colIndices = {
+                    bulan: headers.findIndex(h => h.includes('bulan')),
+                    hari: headers.findIndex(h => h.includes('hari') && !h.includes('tanggal')),
+                    tanggal: headers.findIndex(h => h.includes('tanggal')),
+                    aktivitas: headers.findIndex(h => h.includes('aktivitas') || h.includes('kegiatan')),
+                    satuan: headers.findIndex(h => h.includes('satuan')),
+                    wpt: headers.findIndex(h => h.includes('wpt') || h.includes('waktu')),
+                    objek: headers.findIndex(h => h.includes('objek') || h.includes('topik')),
+                    bukti: headers.findIndex(h => h.includes('bukti') || h.includes('upload') || h.includes('dokumen') || h.includes('link'))
+                };
+
+                // Fallback jika tidak ketemu persis namanya (asumsi urutan standar SKP jika tidak dinamakan persis)
+                // Jika masih -1, kita asumsikan kolomnya (sebagai fallback terakhir, tp sebaiknya spreadsheet nya standar)
+
+                // Parsing isi data
+                allData = [];
+                for (let i = 1; i < rawArray.length; i++) {
+                    const row = rawArray[i];
+                    if (row.length === 1 && row[0] === "") continue; // skip empty rows
+
+                    const getValue = (idx) => (idx !== -1 && row[idx]) ? row[idx].trim() : '-';
+                    
+                    allData.push({
+                        bulan: getValue(colIndices.bulan),
+                        hari: getValue(colIndices.hari),
+                        tanggal: getValue(colIndices.tanggal),
+                        aktivitas: getValue(colIndices.aktivitas),
+                        satuan: getValue(colIndices.satuan),
+                        wpt: extractNumber(getValue(colIndices.wpt)),
+                        objek: getValue(colIndices.objek),
+                        bukti: getValue(colIndices.bukti)
+                    });
+                }
+
+                populateFilterBulan();
+                
+                // Set initial view
+                document.getElementById('loadingState').classList.add('hidden');
+                document.getElementById('appContent').classList.remove('hidden');
+                
+            } catch (error) {
+                console.error(error);
+                document.getElementById('loadingState').classList.add('hidden');
+                document.getElementById('errorState').classList.remove('hidden');
+                document.getElementById('errorMessage').innerText = error.message;
+            }
+        }
+
+        function populateFilterBulan() {
+            const filterBulan = document.getElementById('filterBulan');
+            // Reset option
+            filterBulan.innerHTML = '<option value="Semua">Semua Bulan</option>';
+            
+            // Get unique months
+            const months = [...new Set(allData.map(item => item.bulan))].filter(b => b !== '-');
+            
+            months.forEach(month => {
+                const opt = document.createElement('option');
+                opt.value = month;
+                opt.textContent = month;
+                filterBulan.appendChild(opt);
+            });
+
+            handleFilterChange();
+        }
+
+        function handleFilterChange() {
+            const selectedBulan = document.getElementById('filterBulan').value;
+            const filterTanggal = document.getElementById('filterTanggal');
+            
+            // Simpan tanggal yang dipilih saat ini
+            const currentSelectedDate = filterTanggal.value;
+
+            // Reset option
+            filterTanggal.innerHTML = '<option value="Semua">Semua Tanggal</option>';
+
+            // Filter data untuk mendapatkan tanggal yg relevan
+            let filteredByBulan = allData;
+            if (selectedBulan !== 'Semua') {
+                filteredByBulan = allData.filter(item => item.bulan === selectedBulan);
+            }
+
+            const dates = [...new Set(filteredByBulan.map(item => item.tanggal))].filter(t => t !== '-');
+            
+            dates.forEach(date => {
+                const opt = document.createElement('option');
+                opt.value = date;
+                opt.textContent = date;
+                filterTanggal.appendChild(opt);
+            });
+
+            // Kembalikan ke pilihan sebelumnya jika masih ada di list
+            if (dates.includes(currentSelectedDate)) {
+                filterTanggal.value = currentSelectedDate;
+            } else {
+                filterTanggal.value = 'Semua';
+            }
+
+            renderDashboardAndTable();
+        }
+
+        function renderDashboardAndTable() {
+            const selectedBulan = document.getElementById('filterBulan').value;
+            const selectedTanggal = document.getElementById('filterTanggal').value;
+
+            // 1. Filter Data
+            let filteredData = allData;
+            if (selectedBulan !== 'Semua') {
+                filteredData = filteredData.filter(d => d.bulan === selectedBulan);
+            }
+            if (selectedTanggal !== 'Semua') {
+                filteredData = filteredData.filter(d => d.tanggal === selectedTanggal);
+            }
+
+            // 2. Kalkulasi Dashboard
+            const totalAktivitas = filteredData.length;
+            const totalWpt = filteredData.reduce((sum, item) => sum + item.wpt, 0);
+
+            document.getElementById('totalAktivitas').innerText = totalAktivitas;
+            document.getElementById('totalWpt').innerText = totalWpt;
+
+            // 3. Update Status Keterangan
+            const statusCard = document.getElementById('statusCard');
+            const statusIconBg = document.getElementById('statusIconBg');
+            const statusIcon = document.getElementById('statusIcon');
+            const statusText = document.getElementById('statusText');
+            const statusSubtext = document.getElementById('statusSubtext');
+
+            // Reset classes
+            statusCard.className = "glass-card rounded-xl p-6 flex items-center gap-4 border-l-4";
+            statusIconBg.className = "p-4 rounded-full transition-colors";
+
+            if (selectedBulan !== 'Semua' && selectedTanggal === 'Semua') {
+                // Evaluasi Bulanan
+                const targetBulan = 6750; // 112.5 jam * 60 menit
+                if (totalWpt >= targetBulan) {
+                    statusCard.classList.add("border-green-500");
+                    statusIconBg.classList.add("bg-green-100", "text-green-600");
+                    statusIcon.className = "ph-fill ph-check-circle text-2xl";
+                    statusText.innerText = "Syarat BKD Terpenuhi";
+                    statusText.className = "text-lg font-bold text-green-700 leading-tight";
+                    statusSubtext.innerText = `Total ${totalWpt} mnt (≥ 112,5 jam). Siap kirim BKD.`;
+                } else {
+                    statusCard.classList.add("border-red-500");
+                    statusIconBg.classList.add("bg-red-100", "text-red-600");
+                    statusIcon.className = "ph-fill ph-x-circle text-2xl";
+                    statusText.innerText = "Belum Memenuhi Syarat BKD";
+                    statusText.className = "text-lg font-bold text-red-700 leading-tight";
+                    statusSubtext.innerText = `Total ${totalWpt} mnt. Min 112,5 jam (6.750 mnt) untuk kirim BKD.`;
+                }
+            } else if (selectedTanggal !== 'Semua') {
+                // Evaluasi Harian
+                if (totalWpt < 330) {
+                    statusCard.classList.add("border-amber-500");
+                    statusIconBg.classList.add("bg-amber-100", "text-amber-600");
+                    statusIcon.className = "ph-fill ph-warning-circle text-2xl";
+                    statusText.innerText = "Belum Mencapai Target Harian";
+                    statusText.className = "text-lg font-bold text-amber-700 leading-tight";
+                    statusSubtext.innerText = `Baru ${totalWpt} mnt (Min 330 mnt). Akumulasikan di hari lain.`;
+                } else if (totalWpt >= 330 && totalWpt <= 660) {
+                    statusCard.classList.add("border-green-500");
+                    statusIconBg.classList.add("bg-green-100", "text-green-600");
+                    statusIcon.className = "ph-fill ph-check-circle text-2xl";
+                    statusText.innerText = "Target Harian Terpenuhi";
+                    statusText.className = "text-lg font-bold text-green-700 leading-tight";
+                    statusSubtext.innerText = `Total ${totalWpt} mnt. Sesuai standar (330 - 660 mnt).`;
+                } else {
+                    statusCard.classList.add("border-red-500");
+                    statusIconBg.classList.add("bg-red-100", "text-red-600");
+                    statusIcon.className = "ph-fill ph-warning text-2xl";
+                    statusText.innerText = "Melebihi Batas Maksimal";
+                    statusText.className = "text-lg font-bold text-red-700 leading-tight";
+                    statusSubtext.innerText = `Total ${totalWpt} mnt melebihi batas maksimal harian (660 mnt).`;
+                }
+            } else {
+                // Jika "Semua Tanggal" dipilih tanpa memilih bulan
+                statusCard.classList.add("border-slate-300");
+                statusIconBg.classList.add("bg-slate-100", "text-slate-600");
+                statusIcon.className = "ph-fill ph-calendar-check text-2xl";
+                statusText.innerText = "Pilih Bulan atau Tanggal";
+                statusText.className = "text-lg font-bold text-slate-800 leading-tight";
+                statusSubtext.innerText = "Untuk melihat status pemenuhan syarat harian/bulanan.";
+            }
+
+            // 4. Render Table
+            const tbody = document.getElementById('tableBody');
+            const emptyState = document.getElementById('emptyState');
+            const recordCount = document.getElementById('recordCount');
+            
+            tbody.innerHTML = '';
+            recordCount.innerText = `Menampilkan ${filteredData.length} baris`;
+
+            if (filteredData.length === 0) {
+                emptyState.classList.remove('hidden');
+                emptyState.classList.add('flex');
+            } else {
+                emptyState.classList.add('hidden');
+                emptyState.classList.remove('flex');
+
+                filteredData.forEach(row => {
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-slate-50 transition-colors";
+                    
+                    // Format Bukti Link
+                    let buktiHtml = `<span class="text-slate-400 italic text-xs">Tidak ada</span>`;
+                    if (row.bukti && row.bukti !== '-') {
+                        if (isURL(row.bukti)) {
+                            buktiHtml = `<a href="${row.bukti}" target="_blank" class="inline-flex items-center gap-1 px-3 py-1 bg-blue-50 text-blue-600 rounded-full text-xs font-medium hover:bg-blue-100 transition"><i class="ph ph-link"></i> Lihat Bukti</a>`;
+                        } else {
+                            buktiHtml = `<span class="text-xs text-slate-600 truncate max-w-[150px] block" title="${row.bukti}">${row.bukti}</span>`;
+                        }
+                    }
+
+                    tr.innerHTML = `
+                        <td class="p-4 whitespace-nowrap">${row.bulan}</td>
+                        <td class="p-4 whitespace-nowrap">
+                            <span class="block font-medium text-slate-800">${row.tanggal}</span>
+                            <span class="block text-xs text-slate-500">${row.hari}</span>
+                        </td>
+                        <td class="p-4"><div class="line-clamp-2" title="${row.aktivitas}">${row.aktivitas}</div></td>
+                        <td class="p-4"><span class="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-slate-100 text-slate-700">${row.objek}</span></td>
+                        <td class="p-4 text-center whitespace-nowrap">${row.satuan}</td>
+                        <td class="p-4 text-center font-semibold text-slate-800">${row.wpt}</td>
+                        <td class="p-4 text-center">${buktiHtml}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+        }
+
+        // Initialize App
+        window.addEventListener('DOMContentLoaded', fetchData);
+
+    </script>
+</body>
+</html>
